@@ -1,0 +1,28 @@
+WACHENWERK 3D – ANLEITUNG FÜR DIE LERNENDEN
+
+Adresse: https://scholzbastian.github.io/wachenwerk/
+Bitte in Safari öffnen (nicht über die Dateien-App). iPad quer halten.
+
+Ihr Auftrag
+Sie planen als Gruppe (2–4 Personen) eine Rettungswache. Es gibt keine einzig richtige Lösung. Entscheidend ist, dass Sie Ihre Planung fachlich begründen können.
+
+Ablauf (oben die Schritte 1 bis 4)
+1 Fahrzeuge: Projektangaben prüfen. Jedem Fahrzeug Norm und Typ zuordnen, kurz begründen. Der Normen-Kompass hilft.
+2 Bauen: Links Schnellbau, Räume, Objekte oder Türen wählen und in den Plan tippen. Räume mit einem Finger aufziehen. Fahrzeuge in die Halle stellen, Hallentore vor die Fahrzeugfront.
+3 Check: „Wachen-Check starten“. Hinweise antippen, Stelle im Plan ansehen, Frage diskutieren, Planung verbessern, erneut prüfen.
+4 Präsentieren: Präsentation kurz oder ausführlich starten und Ihre Wache vorstellen.
+
+Bedienung
+- Antippen: auswählen. Ziehen: verschieben. Runde Griffe: Raumgröße ändern.
+- Leere Fläche ziehen: Ansicht verschieben. Zwei Finger: zoomen.
+- Eigenschaften (Maße, Drehen, Kopieren, Löschen) erscheinen rechts.
+- Tür auf eine gemeinsame Wand tippen: Sie verbindet beide Räume.
+- Obergeschoss: „+ Geschoss“. Treppe in beiden Geschossen an dieselbe Stelle setzen.
+- 3D: ein Finger dreht, zwei Finger zoomen.
+- Rückgängig: Pfeile oben rechts.
+
+Speichern
+Alles wird automatisch auf diesem iPad gespeichert. Zur Sicherheit: Projekt > Exportieren.
+
+Wichtig
+Maße, Abstände und Preise im Programm sind Lehrannahmen. Der Check ersetzt keine Fachplanung und bestätigt keine Normkonformität.
