@@ -1,7 +1,7 @@
 // WachenWerk 3D – Kataloge, Preise, Quellen und Lerninhalte
 // Alle Maße in Metern. Maße und Preise sind Lehr-/Modellannahmen, keine Normwerte.
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 // Funktionskategorien steuern den Wachen-Check
 export const FUNC = {

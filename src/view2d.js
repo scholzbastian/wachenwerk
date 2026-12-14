@@ -1,6 +1,6 @@
 // 2D-Grundriss (Canvas) – Zeichnen; auch für Präsentation und Druck verwendet
 import { ROOMS, ITEMS, OPENINGS } from './data.js';
-import { isOut, roomName, area } from './model.js';
+import { isOut, roomName, area, outline } from './model.js';
 
 const PATHCOL = { alarm: '#f97316', unrein: '#9333ea', rein: '#16a34a' };
 
@@ -25,6 +25,13 @@ export function drawPlan(ctx, P, li, v, o = {}) {
     ctx.globalAlpha = 1;
   }
   const L = P.levels[li], mk = o.marks || {};
+  // Übernommener Grundriss (Obergeschoss): Geschossfläche und Außenwand
+  if (li > 0 && L.fp && L.fp.length) {
+    ctx.fillStyle = '#ece8e1'; for (const r of L.fp) ctx.fillRect(X(r.x), Y(r.y), r.w * s, r.d * s);
+    ctx.strokeStyle = '#57534e'; ctx.lineWidth = Math.max(3, 0.3 * s); ctx.lineCap = 'square';
+    for (const e of outline(L.fp)) { ctx.beginPath(); if (e.o === 'h') { ctx.moveTo(X(e.a), Y(e.line)); ctx.lineTo(X(e.b), Y(e.line)); } else { ctx.moveTo(X(e.line), Y(e.a)); ctx.lineTo(X(e.line), Y(e.b)); } ctx.stroke(); }
+    ctx.lineCap = 'butt';
+  }
   // Außenflächen zuerst, dann Innenräume
   const rooms = [...L.rooms.filter(isOut), ...L.rooms.filter((r) => !isOut(r))];
   for (const r of rooms) {
@@ -74,7 +81,7 @@ export function drawPlan(ctx, P, li, v, o = {}) {
   // Auswahl
   if (o.sel && o.sel.type && ROOMS[o.sel.type] && L.rooms.includes(o.sel)) {
     const r = o.sel; ctx.strokeStyle = '#0b7a75'; ctx.lineWidth = 3; ctx.strokeRect(X(r.x), Y(r.y), r.w * s, r.d * s);
-    for (const [hx, hy] of handles(r)) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0b7a75'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(hx), Y(hy), 9, 0, 7); ctx.fill(); ctx.stroke(); }
+    if (!o.locked) for (const [hx, hy] of handles(r)) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0b7a75'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(hx), Y(hy), 9, 0, 7); ctx.fill(); ctx.stroke(); }
     ctx.fillStyle = '#0b7a75'; ctx.font = '600 12px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(`${fmt(r.w)} m`, X(r.x + r.w / 2), Y(r.y) - 12); ctx.save(); ctx.translate(X(r.x) - 12, Y(r.y + r.d / 2)); ctx.rotate(-Math.PI / 2); ctx.fillText(`${fmt(r.d)} m`, 0, 0); ctx.restore();
   }

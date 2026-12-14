@@ -59,6 +59,7 @@ export function validate(P) {
     l.items = (l.items || []).filter((o) => ITEMS[o.type] && num(o.x) && num(o.y) && o.w > 0 && o.d > 0);
     l.doors = (l.doors || []).filter((o) => OPENINGS[o.type] && num(o.x) && num(o.y) && o.w > 0);
     if (!num(l.h)) l.h = 3.2;
+    l.fp = Array.isArray(l.fp) ? l.fp.filter((r) => r && num(r.x) && num(r.y) && r.w > 0 && r.d > 0).map(({ x, y, w, d }) => ({ x, y, w, d })) : undefined;
   }
   P.meta = Object.assign(newProject().meta, P.meta || {}); P.task = P.task || {};
   if (!num(P.nextId)) P.nextId = 1000;
@@ -152,6 +153,63 @@ export function bounds(level, outdoor = true) {
   for (const o of level.items) { x0 = Math.min(x0, o.x); y0 = Math.min(y0, o.y); x1 = Math.max(x1, o.x + o.w); y1 = Math.max(y1, o.y + o.d); }
   return x0 > x1 ? null : { x0, y0, x1, y1 };
 }
+// ---------- Grundriss (Geschossfläche) ----------
+// Obergeschosse übernehmen beim Anlegen den Grundriss des Geschosses darunter (l.fp).
+// Ohne fp gilt die Fläche der Innenräume des Geschosses.
+export function footprint(P, li) {
+  const l = P.levels[li]; if (!l) return [];
+  if (l.fp && l.fp.length) return l.fp;
+  return l.rooms.filter((r) => !isOut(r)).map((r) => ({ x: r.x, y: r.y, w: r.w, d: r.d }));
+}
+const G = 0.25;
+function cellSet(rects) {
+  const s = new Set();
+  for (const r of rects) {
+    const i0 = Math.round(r.x / G), j0 = Math.round(r.y / G), i1 = Math.round((r.x + r.w) / G), j1 = Math.round((r.y + r.d) / G);
+    for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) s.add((i + 5000) * 100000 + j + 5000);
+  }
+  return s;
+}
+const ci = (k) => Math.floor(k / 100000) - 5000, cj = (k) => k - Math.floor(k / 100000) * 100000 - 5000;
+// Außenkanten einer Rechteckvereinigung: [{o:'h'|'v', line, a, b, out:-1|1}] (out: Richtung nach außen)
+export function outline(rects) {
+  const s = cellSet(rects), runs = new Map();
+  const add = (key, idx) => { if (!runs.has(key)) runs.set(key, []); runs.get(key).push(idx); };
+  for (const k of s) {
+    const i = ci(k), j = cj(k);
+    if (!s.has(k - 1)) add(`h|${j}|-1`, i);
+    if (!s.has(k + 1)) add(`h|${j + 1}|1`, i);
+    if (!s.has(k - 100000)) add(`v|${i}|-1`, j);
+    if (!s.has(k + 100000)) add(`v|${i + 1}|1`, j);
+  }
+  const out = [];
+  for (const [key, arr] of runs) {
+    const [o, line, side] = key.split('|'); arr.sort((a, b) => a - b);
+    let a = arr[0], prev = arr[0];
+    for (let n = 1; n <= arr.length; n++) {
+      if (n < arr.length && arr[n] === prev + 1) { prev = arr[n]; continue; }
+      out.push({ o, line: +line * G, a: a * G, b: (prev + 1) * G, out: +side });
+      if (n < arr.length) { a = prev = arr[n]; }
+    }
+  }
+  return out;
+}
+// Fläche von rects ohne minus als wenige Rechtecke (Zeilenstreifen, senkrecht zusammengefasst)
+export function strips(rects, minus = []) {
+  const s = cellSet(rects), m = cellSet(minus), rows = new Map();
+  for (const k of s) if (!m.has(k)) { const j = cj(k); if (!rows.has(j)) rows.set(j, []); rows.get(j).push(ci(k)); }
+  const open = new Map(), res = [];
+  for (const j of [...rows.keys()].sort((a, b) => a - b)) {
+    const arr = rows.get(j).sort((a, b) => a - b), segs = [];
+    let a = arr[0], prev = arr[0];
+    for (let n = 1; n <= arr.length; n++) { if (n < arr.length && arr[n] === prev + 1) { prev = arr[n]; continue; } segs.push([a, prev + 1]); if (n < arr.length) a = prev = arr[n]; }
+    const next = new Map();
+    for (const [a0, a1] of segs) { const key = a0 + ':' + a1, r = open.get(key); if (r && r.j1 === j) { r.j1 = j + 1; next.set(key, r); } else { const nr = { a0, a1, j0: j, j1: j + 1 }; res.push(nr); next.set(key, nr); } }
+    open.clear(); for (const [k, v] of next) open.set(k, v);
+  }
+  return res.map((r) => ({ x: r.a0 * G, y: r.j0 * G, w: (r.a1 - r.a0) * G, d: (r.j1 - r.j0) * G }));
+}
+
 export function projectBounds(P) {
   let b = null;
   for (const l of P.levels) { const k = bounds(l); if (!k) continue; b = b ? { x0: Math.min(b.x0, k.x0), y0: Math.min(b.y0, k.y0), x1: Math.max(b.x1, k.x1), y1: Math.max(b.y1, k.y1) } : k; }

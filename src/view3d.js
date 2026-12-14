@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ROOMS, ITEMS, OPENINGS } from './data.js';
-import { isOut, roomName, levelElev, projectBounds, doorOnRoom } from './model.js';
+import { isOut, roomName, levelElev, projectBounds, doorOnRoom, footprint, outline, strips } from './model.js';
 
 let renderer, scene, cam, controls, root, canvas, running = false, needs = true;
-export const opt3 = { levels: 'all', roof: false, doll: true, labels: true };
+// levels: 'cur' nur gewähltes Geschoss · 'upto' bis zum gewählten Geschoss · 'out' Außenansicht (alle Geschosse, Dach)
+export const opt3 = { levels: 'cur', doll: true, labels: true };
 export let webglError = '';
 
 export function init3d(cv) {
@@ -101,16 +102,36 @@ export function build3d(P, curLi, marks) {
   const gw = Math.max(P.meta.plotW, pb.x1) + 20, gd = Math.max(P.meta.plotD, pb.y1) + 20;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(gw, gd), mat('#a9c99a')); ground.rotation.x = -Math.PI / 2; ground.position.set(gw / 2 - 10, -0.01, gd / 2 - 10); ground.receiveShadow = true; root.add(ground);
   const plot = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(P.meta.plotW, 0.01, P.meta.plotD)), new THREE.LineBasicMaterial({ color: '#567a4a' })); plot.position.set(P.meta.plotW / 2, 0.02, P.meta.plotD / 2); root.add(plot);
+  const ext = opt3.levels === 'out', top = ext ? P.levels.length - 1 : curLi, T = 0.15;
   P.levels.forEach((l, li) => {
     if (opt3.levels === 'cur' && li !== curLi) return;
     if (opt3.levels === 'upto' && li > curLi) return;
-    const y0 = levelElev(P, li), top = opt3.levels === 'all' ? P.levels.length - 1 : curLi;
-    const wallH = opt3.doll && li === top ? Math.min(1.3, l.h) : l.h;
-    const T = 0.15;
+    const y0 = levelElev(P, li);
+    const wallH = !ext && opt3.doll && li === top ? Math.min(1.3, l.h) : l.h;
+    const showLab = opt3.labels && !ext && (opt3.levels !== 'upto' || li === top);
+    const fp = footprint(P, li);
+    // Geschossdecke (Boden des Obergeschosses) über den ganzen Grundriss
+    if (li > 0) for (const r of strips(fp)) B(root, r.w + T, 0.25, r.d + T, '#d9d4cc', r.x + r.w / 2, y0 - 0.25, r.y + r.d / 2);
+    // Außenwände entlang des übernommenen Grundrisses (Obergeschosse)
+    if (li > 0 && l.fp && l.fp.length) {
+      for (const e of outline(l.fp)) {
+        const at = e.line + e.out * T / 2;
+        const ops = l.doors.filter((d) => d.o === e.o && Math.abs((e.o === 'h' ? d.y : d.x) - e.line) < 0.02).map((d) => [(e.o === 'h' ? d.x : d.y) - d.w / 2, (e.o === 'h' ? d.x : d.y) + d.w / 2]).sort((p, q) => p[0] - q[0]);
+        let a = e.a;
+        const seg = (x0, x1) => { if (x1 - x0 < 0.01) return; const len = x1 - x0 + (x0 === e.a ? T : 0) + (x1 === e.b ? T : 0), mid = (x0 - (x0 === e.a ? T : 0) + x1 + (x1 === e.b ? T : 0)) / 2; if (e.o === 'h') B(root, len, wallH, T, '#e4ded5', mid, y0, at); else B(root, T, wallH, len, '#e4ded5', at, y0, mid); };
+        for (const [oa, ob] of ops) { if (ob <= e.a || oa >= e.b) continue; seg(a, Math.max(a, oa)); a = Math.max(a, ob); }
+        seg(a, e.b);
+      }
+    }
+    // Dach: Teile des Grundrisses, über denen kein weiteres Geschoss liegt
+    if (ext) {
+      const above = li < P.levels.length - 1 ? footprint(P, li + 1) : [];
+      for (const r of strips(fp, above)) B(root, r.w + 2 * T, 0.3, r.d + 2 * T, '#6b7280', r.x + r.w / 2, y0 + l.h, r.y + r.d / 2);
+    }
     for (const r of l.rooms) {
       const out = isOut(r), col = ROOMS[r.type].c, hl = marks && marks.rooms && marks.rooms.includes(r.id);
       B(root, r.w, out ? 0.03 : 0.12, r.d, hl ? '#f59e0b' : col, r.x + r.w / 2, y0 + (out ? 0 : -0.1), r.y + r.d / 2, false);
-      if (opt3.labels) root.add(label(roomName(r), r.x + r.w / 2, y0 + (out ? 0.6 : wallH + 0.5), r.y + r.d / 2, Math.min(1.2, Math.max(0.6, Math.sqrt(r.w * r.d) / 6))));
+      if (showLab) root.add(label(roomName(r), r.x + r.w / 2, y0 + (out ? 0.6 : wallH + 0.5), r.y + r.d / 2, Math.min(1.2, Math.max(0.6, Math.sqrt(r.w * r.d) / 6))));
       if (out) continue;
       // Wände leicht nach innen versetzt (keine Überlagerung bei gemeinsamen Wänden)
       const doors = l.doors.filter((d) => doorOnRoom(d, r));
@@ -132,10 +153,9 @@ export function build3d(P, curLi, marks) {
         }
         seg(s, e.b, 0, wallH);
       }
-      if (opt3.roof && li === top) B(root, r.w, 0.25, r.d, '#7b8794', r.x + r.w / 2, y0 + l.h, r.y + r.d / 2);
     }
     for (const o of l.items) {
-      const c = ITEMS[o.type]; if (c.s === 'ceiling' && opt3.doll && li === top) continue;
+      const c = ITEMS[o.type]; if (c.s === 'ceiling' && !ext && opt3.doll && li === top) continue;
       const g = buildItem(o); g.position.set(o.x + o.w / 2, y0, o.y + o.d / 2);
       if (marks && marks.items && marks.items.includes(o.id)) B(g, o.w + 0.3, 0.04, o.d + 0.3, '#ef4444', 0, 0.01, 0, false);
       root.add(g);
@@ -151,10 +171,11 @@ export function build3d(P, curLi, marks) {
 }
 function simplify(pts) { const out = [pts[0]]; for (let i = 1; i < pts.length - 1; i++) { const a = out[out.length - 1], b = pts[i], c = pts[i + 1]; const d1 = b.clone().sub(a).normalize(), d2 = c.clone().sub(b).normalize(); if (d1.dot(d2) < 0.999) out.push(b); } out.push(pts[pts.length - 1]); return out.length < 2 ? pts : out; }
 
-export function fit3d(P) {
+export function fit3d(P, li = 0) {
   const b = projectBounds(P) || { x0: 0, y0: 0, x1: P.meta.plotW, y1: P.meta.plotD };
   const cx = (b.x0 + b.x1) / 2, cz = (b.y0 + b.y1) / 2, s = Math.max(b.x1 - b.x0, b.y1 - b.y0, 10);
-  controls.target.set(cx, 0, cz); cam.position.set(cx + s * 0.55, s * 0.85, cz + s * 1.05); controls.update(); needs = true;
+  const ty = opt3.levels === 'out' ? 0 : levelElev(P, li);
+  controls.target.set(cx, ty, cz); cam.position.set(cx + s * 0.55, ty + s * 0.85, cz + s * 1.05); controls.update(); needs = true;
 }
 export function snapshot3d(w = 1280, h = 720) {
   if (!renderer) return null;

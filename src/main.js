@@ -44,7 +44,7 @@ function draw() {
   if (c.width !== Math.round(r.width * dpr) || c.height !== Math.round(r.height * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
   const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const paths = U.showPaths && U.result ? U.result.issues.filter((i) => i.mark && i.mark.path).map((i) => i.mark.path) : null;
-  drawPlan(ctx, S.P, S.li, U.view, { size: { width: r.width, height: r.height }, underlay: U.underlay, sel: U.sel, marks: U.marks, draft: U.draft, paths: paths || undefined });
+  drawPlan(ctx, S.P, S.li, U.view, { size: { width: r.width, height: r.height }, underlay: U.underlay, locked: !!S.P.meta.lock, sel: U.sel, marks: U.marks, draft: U.draft, paths: paths || undefined });
 }
 let rafPending = false;
 function redraw() { if (rafPending) return; rafPending = true; requestAnimationFrame(() => { rafPending = false; draw(); }); }
@@ -71,8 +71,10 @@ function renderStageBar() {
   $('#m2d').classList.toggle('on', U.mode === '2d'); $('#m3d').classList.toggle('on', U.mode === '3d');
   $('#under').classList.toggle('on', U.underlay); $('#under').hidden = S.li === 0 || U.mode !== '2d';
   $('#bar3d').hidden = U.mode !== '3d'; $('#bar2d').style.display = U.mode === '2d' ? 'contents' : 'none';
-  $('#o3lv').textContent = { all: 'Alle Geschosse', cur: 'Nur dieses Geschoss', upto: 'Bis zu diesem Geschoss' }[V3.opt3.levels];
-  $('#o3doll').classList.toggle('on', V3.opt3.doll); $('#o3roof').classList.toggle('on', V3.opt3.roof); $('#o3lab').classList.toggle('on', V3.opt3.labels);
+  $('#o3lv').textContent = { cur: 'Nur dieses Geschoss', upto: 'Bis zu diesem Geschoss', out: 'Außenansicht mit Dach' }[V3.opt3.levels];
+  $('#o3doll').classList.toggle('on', V3.opt3.doll); $('#o3lab').classList.toggle('on', V3.opt3.labels);
+  $('#o3doll').hidden = $('#o3lab').hidden = V3.opt3.levels === 'out';
+  $('#lock').hidden = U.mode !== '2d'; $('#lock').classList.toggle('on', !!S.P.meta.lock); $('#lock').textContent = S.P.meta.lock ? 'Grundriss fixiert' : 'Grundriss fixieren';
   $('#paths').classList.toggle('on', U.showPaths); $('#paths').hidden = !U.result;
   $$('#tools [data-t]').forEach((b) => b.classList.toggle('on', U.tool === b.dataset.t));
   const hint = U.tool === 'select' ? 'Antippen: auswählen · Ziehen: verschieben · leere Fläche ziehen: Ansicht verschieben · zwei Finger: zoomen' :
@@ -235,14 +237,15 @@ function renderProps() {
       <label>Eigener Name<input id="pname2" value="${esc(o.name || '')}" placeholder="${esc(ROOMS[o.type].n)}"></label>
       <div class="grid2"><label>Breite (m)<input type="number" step="0.25" min="1" id="pw" value="${o.w}"></label><label>Tiefe (m)<input type="number" step="0.25" min="1" id="pd" value="${o.d}"></label></div>
       <p class="small">${fmt(area(o))} m² · ${esc(FUNC[ROOMS[o.type].f])}</p>
-      <div class="row"><button id="prot">Drehen</button><button id="pdup">Kopieren</button><button class="danger" id="pdel">Löschen</button></div>`;
+      ${S.P.meta.lock ? '<p class="small">Der Grundriss ist fixiert. Lage und Größe sind gesperrt; lösen Sie die Fixierung oben, um Räume zu verändern.</p>' : '<div class="row"><button id="prot">Drehen</button><button id="pdup">Kopieren</button><button class="danger" id="pdel">Löschen</button></div>'}`;
+    if (S.P.meta.lock) { $('#pw').disabled = true; $('#pd').disabled = true; }
     $('#ptype').addEventListener('change', (e) => commit('type', () => { o.type = e.target.value; }));
     $('#pname2').addEventListener('change', (e) => commit('name', () => { o.name = e.target.value.trim().slice(0, 40); }));
     const dim = (k) => (e) => { const v = Math.max(1, snap(+e.target.value || 1)); commit('dim', () => { o[k] = v; }); };
     $('#pw').addEventListener('change', dim('w')); $('#pd').addEventListener('change', dim('d'));
-    $('#prot').addEventListener('click', () => commit('rot', () => M.rotateRoom(lv, o)));
-    $('#pdup').addEventListener('click', () => { let n; commit('dup', () => { n = M.addRoom(lv, o.type, o.x + o.w + 0.5, o.y, o.w, o.d); n.name = o.name; }); U.sel = n; renderAll(); });
-    $('#pdel').addEventListener('click', () => { const c = M.contentsOf(lv, o); commit('del', () => { lv.rooms.splice(lv.rooms.indexOf(o), 1); lv.items = lv.items.filter((x) => !c.items.includes(x)); lv.doors = lv.doors.filter((x) => !c.doors.includes(x) || lv.rooms.some((r) => M.doorOnRoom(x, r) && !isOut(r))); }); U.sel = null; renderAll(); });
+    if (!S.P.meta.lock) $('#prot').addEventListener('click', () => commit('rot', () => M.rotateRoom(lv, o)));
+    if (!S.P.meta.lock) $('#pdup').addEventListener('click', () => { let n; commit('dup', () => { n = M.addRoom(lv, o.type, o.x + o.w + 0.5, o.y, o.w, o.d); n.name = o.name; }); U.sel = n; renderAll(); });
+    if (!S.P.meta.lock) $('#pdel').addEventListener('click', () => { const c = M.contentsOf(lv, o); commit('del', () => { lv.rooms.splice(lv.rooms.indexOf(o), 1); lv.items = lv.items.filter((x) => !c.items.includes(x)); lv.doors = lv.doors.filter((x) => !c.doors.includes(x) || lv.rooms.some((r) => M.doorOnRoom(x, r) && !isOut(r))); }); U.sel = null; renderAll(); });
   } else if (lv.items.includes(o)) {
     const c = ITEMS[o.type];
     el.innerHTML = `<div class="ph"><b>${esc(c.n)}</b><button class="x" id="pclose">×</button></div>
@@ -266,6 +269,7 @@ function renderProps() {
 
 // ---------- Werkzeuge und Zeigerbedienung ----------
 function setTool(t) {
+  if (S.P.meta.lock && (t.startsWith('room:') || t.startsWith('quick:'))) { toast('Der Grundriss ist fixiert. Lösen Sie die Fixierung oben, um Räume anzulegen.'); return; }
   U.tool = t; if (t !== 'select') U.sel = null;
   if (U.mode !== '2d') setMode('2d');
   renderStageBar(); renderProps(); redraw();
@@ -290,11 +294,12 @@ function onDown(e) {
     let d; commit('door', () => { d = M.addDoor(lv, type, pos); }); U.sel = d; U.tool = 'select'; renderAll(); return;
   }
   // Auswahl
-  if (U.sel && lv.rooms.includes(U.sel)) { const hi = handles(U.sel).findIndex(([hx, hy]) => Math.hypot((hx - m.x) * U.view.s, (hy - m.y) * U.view.s) < 22); if (hi >= 0) { drag = { kind: 'resize', o: U.sel, hi, start: { ...U.sel } }; return; } }
+  if (U.sel && lv.rooms.includes(U.sel) && !S.P.meta.lock) { const hi = handles(U.sel).findIndex(([hx, hy]) => Math.hypot((hx - m.x) * U.view.s, (hy - m.y) * U.view.s) < 22); if (hi >= 0) { drag = { kind: 'resize', o: U.sel, hi, start: { ...U.sel } }; return; } }
   const it = hitItem(m), dr = !it && hitDoor(m), rm = !it && !dr && M.roomAt(lv, m);
   const target = it || dr || rm || null;
   if (target !== U.sel) { U.sel = target; renderProps(); }
-  if (target) drag = { kind: it ? 'item' : dr ? 'door' : 'room', o: target, m0: m, start: { x: target.x, y: target.y }, contents: rm ? M.contentsOf(lv, rm) : null, moved: false };
+  if (rm && S.P.meta.lock) drag = { kind: 'pan', px, py, v: { ...U.view } };
+  else if (target) drag = { kind: it ? 'item' : dr ? 'door' : 'room', o: target, m0: m, start: { x: target.x, y: target.y }, contents: rm ? M.contentsOf(lv, rm) : null, moved: false };
   else drag = { kind: 'pan', px, py, v: { ...U.view } };
   redraw();
 }
@@ -340,7 +345,7 @@ function onUp(e) {
 function setMode(m) {
   if (m === '3d') {
     if (!V3.init3d($('#three'))) { toast('3D nicht verfügbar: ' + V3.webglError, 5000); return; }
-    U.mode = '3d'; $('#plan').hidden = true; $('#three').hidden = false; resize(); V3.build3d(S.P, S.li, U.marks); if (!setMode.fitted) { V3.fit3d(S.P); setMode.fitted = true; } V3.start3d();
+    U.mode = '3d'; $('#plan').hidden = true; $('#three').hidden = false; resize(); V3.build3d(S.P, S.li, U.marks); if (!setMode.fitted) { V3.fit3d(S.P, S.li); setMode.fitted = true; } V3.start3d();
   } else { U.mode = '2d'; V3.stop3d(); $('#plan').hidden = false; $('#three').hidden = true; resize(); }
   renderStageBar(); renderProps();
 }
@@ -399,22 +404,29 @@ function metaDialog() {
   $('#mf').addEventListener('submit', (e) => { e.preventDefault(); const f = new FormData(e.target); commit('meta', () => { for (const [k, v] of f) S.P.meta[k] = ['name', 'group'].includes(k) ? String(v).trim() : Math.max(0, +v || 0); }); closeModal(); renderAll(); });
 }
 function levelDialog() {
-  modal(`<h2>Geschosse</h2>${S.P.levels.map((l, i) => `<div class="prow"><input data-ln="${i}" value="${esc(l.name)}"><label class="inl">Höhe <input type="number" step="0.1" min="2.5" max="8" data-lh="${i}" value="${l.h}"> m</label>${i === S.P.levels.length - 1 && i > 0 ? `<button class="mini danger" data-ldel="${i}">Löschen</button>` : ''}</div>`).join('')}
+  modal(`<h2>Geschosse</h2>${S.P.levels.map((l, i) => `<div class="prow"><input data-ln="${i}" value="${esc(l.name)}"><label class="inl">Höhe <input type="number" step="0.1" min="2.5" max="8" data-lh="${i}" value="${l.h}"> m</label>${i > 0 ? `<button class="mini" data-lfp="${i}">Grundriss von unten übernehmen</button>` : ''}${i === S.P.levels.length - 1 && i > 0 ? `<button class="mini danger" data-ldel="${i}">Löschen</button>` : ''}</div>`).join('')}
     <button class="wide" id="ladd">+ Obergeschoss hinzufügen</button><p class="small">Treppe oder Aufzug verbinden zwei Geschosse nur, wenn sie in beiden an derselben Stelle stehen. Blenden Sie dafür das Untergeschoss ein.</p>`);
   $$('[data-ln]').forEach((el) => el.addEventListener('change', () => { commit('ln', () => { S.P.levels[+el.dataset.ln].name = el.value.slice(0, 30); }); renderStageBar(); }));
   $$('[data-lh]').forEach((el) => el.addEventListener('change', () => { commit('lh', () => { S.P.levels[+el.dataset.lh].h = Math.max(2.5, Math.min(8, +el.value || 3)); }); }));
   $$('[data-ldel]').forEach((b) => b.addEventListener('click', () => { if (!b.dataset.c) { b.dataset.c = 1; b.textContent = 'Wirklich?'; return; } commit('ldel', () => { S.P.levels.pop(); }); S.li = Math.min(S.li, S.P.levels.length - 1); closeModal(); renderAll(); }));
   $('#ladd').addEventListener('click', addLevel);
+  $$('[data-lfp]').forEach((b) => b.addEventListener('click', () => { copyFp(+b.dataset.lfp); }));
 }
-function addLevel() { commit('ladd', () => { S.P.levels.push(M.newLevel(S.P.levels.length)); }); S.li = S.P.levels.length - 1; U.underlay = true; closeModal(); renderAll(); toast('Obergeschoss angelegt. Das Erdgeschoss ist halbtransparent eingeblendet.'); }
+function addLevel() {
+  const below = S.P.levels.length - 1, fp = M.strips(M.footprint(S.P, below));
+  commit('ladd', () => { const l = M.newLevel(S.P.levels.length); if (fp.length) l.fp = fp; S.P.levels.push(l); });
+  S.li = S.P.levels.length - 1; U.underlay = true; closeModal(); renderAll();
+  toast(fp.length ? 'Obergeschoss angelegt. Der Grundriss des Geschosses darunter wurde übernommen.' : 'Obergeschoss angelegt.');
+}
+function copyFp(i) { const fp = M.strips(M.footprint(S.P, i - 1)); commit('fp', () => { S.P.levels[i].fp = fp.length ? fp : undefined; }); closeModal(); renderAll(); toast('Grundriss übernommen.'); }
 function helpDialog() {
   modal(`<h2>Bedienung</h2><ul class="help">
     <li><b>Bauen:</b> Links Schnellbau, Raum, Objekt oder Tür wählen, dann in den Plan tippen. Räume mit einem Finger aufziehen.</li>
     <li><b>Auswählen und verschieben:</b> Antippen und ziehen. Runde Griffe an den Ecken ändern die Raumgröße. Unten rechts erscheinen Eigenschaften (Maße, Drehen, Kopieren, Löschen).</li>
     <li><b>Ansicht:</b> Leere Fläche ziehen verschiebt, zwei Finger zoomen. „Einpassen“ zeigt alles.</li>
     <li><b>Türen:</b> Auf eine Wand tippen. Zwischen zwei Räumen verbindet die Tür beide. Fahrzeuge brauchen ein Hallentor vor der Fahrzeugfront.</li>
-    <li><b>Geschosse:</b> Oben „+ Geschoss“. Treppe in beiden Geschossen an derselben Stelle platzieren.</li>
-    <li><b>3D:</b> Ein Finger dreht, zwei Finger zoomen und verschieben. Puppenhaus kürzt die Wände des obersten Geschosses.</li>
+    <li><b>Geschosse:</b> Oben „+ Geschoss“. Das neue Geschoss übernimmt den Grundriss des Geschosses darunter. Treppe in beiden Geschossen an derselben Stelle platzieren.</li>
+    <li><b>3D:</b> Ein Finger dreht, zwei Finger zoomen und verschieben. Standard ist das gewählte Geschoss; „Außenansicht mit Dach“ zeigt das ganze Gebäude. Puppenhaus kürzt die Wände.</li><li><b>Grundriss fixieren:</b> Sperrt Lage und Größe aller Räume, damit beim Einrichten nichts verrutscht.</li>
     <li><b>Check:</b> Ampeln mit Begründung, Quelle und Diskussionsfrage. Tippen Sie einen Hinweis an, um die Stelle im Plan zu sehen.</li>
     <li><b>Rückgängig:</b> Pfeile oben rechts. Gespeichert wird automatisch auf diesem Gerät.</li></ul>`);
 }
@@ -492,15 +504,16 @@ function bind() {
   $('#redo').addEventListener('click', () => { M.redo(); U.sel = null; renderAll(); });
   $('#menu').addEventListener('click', menu); $('#pname').addEventListener('click', metaDialog);
   $('#m2d').addEventListener('click', () => setMode('2d')); $('#m3d').addEventListener('click', () => setMode('3d'));
-  $('#lvl').addEventListener('change', (e) => { S.li = +e.target.value; U.sel = null; renderAll(); });
+  $('#lvl').addEventListener('change', (e) => { S.li = +e.target.value; U.sel = null; renderAll(); if (U.mode === '3d') V3.fit3d(S.P, S.li); });
+  $('#lock').addEventListener('click', () => { commit('meta', () => { S.P.meta.lock = !S.P.meta.lock; }); if (S.P.meta.lock && (U.tool.startsWith('room:') || U.tool.startsWith('quick:'))) U.tool = 'select'; renderAll(); toast(S.P.meta.lock ? 'Grundriss fixiert: Räume lassen sich nicht mehr verschieben. Einrichtung, Türen und Fenster bleiben bearbeitbar.' : 'Fixierung gelöst: Räume lassen sich wieder verändern.'); });
   $('#addlvl').addEventListener('click', addLevel);
   $('#under').addEventListener('click', () => { U.underlay = !U.underlay; renderStageBar(); redraw(); });
   $('#paths').addEventListener('click', () => { U.showPaths = !U.showPaths; renderStageBar(); redraw(); });
   $('#fit').addEventListener('click', fit); $('#zin').addEventListener('click', () => zoom(1.25)); $('#zout').addEventListener('click', () => zoom(0.8));
   $$('#tools [data-t]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.t)));
-  $('#o3lv').addEventListener('click', () => { V3.opt3.levels = { all: 'cur', cur: 'upto', upto: 'all' }[V3.opt3.levels]; renderStageBar(); refresh3d(); });
-  for (const [id, k] of [['o3doll', 'doll'], ['o3roof', 'roof'], ['o3lab', 'labels']]) $('#' + id).addEventListener('click', () => { V3.opt3[k] = !V3.opt3[k]; renderStageBar(); refresh3d(); });
-  $('#o3fit').addEventListener('click', () => V3.fit3d(S.P));
+  $('#o3lv').addEventListener('click', () => { V3.opt3.levels = { cur: 'upto', upto: 'out', out: 'cur' }[V3.opt3.levels]; renderStageBar(); refresh3d(); V3.fit3d(S.P, S.li); });
+  for (const [id, k] of [['o3doll', 'doll'], ['o3lab', 'labels']]) $('#' + id).addEventListener('click', () => { V3.opt3[k] = !V3.opt3[k]; renderStageBar(); refresh3d(); });
+  $('#o3fit').addEventListener('click', () => V3.fit3d(S.P, S.li));
   $('#sidebtn').addEventListener('click', () => { $('#side').classList.toggle('open'); setTimeout(resize, 220); });
   const c = cv(); c.addEventListener('pointerdown', onDown); c.addEventListener('pointermove', onMove); c.addEventListener('pointerup', onUp); c.addEventListener('pointercancel', onUp);
   c.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.1 : 0.9, e.offsetX, e.offsetY); }, { passive: false });

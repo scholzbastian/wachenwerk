@@ -1,5 +1,5 @@
 // WachenWerk 3D – Offline-Cache (Netzwerk zuerst, sonst Cache)
-const CACHE = 'wachenwerk-v1.0.0';
+const CACHE = 'wachenwerk-v1.1.0';
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('wachenwerk-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

@@ -17,8 +17,9 @@ Bedienung
 - Leere Fläche ziehen: Ansicht verschieben. Zwei Finger: zoomen.
 - Eigenschaften (Maße, Drehen, Kopieren, Löschen) erscheinen rechts.
 - Tür auf eine gemeinsame Wand tippen: Sie verbindet beide Räume.
-- Obergeschoss: „+ Geschoss“. Treppe in beiden Geschossen an dieselbe Stelle setzen.
-- 3D: ein Finger dreht, zwei Finger zoomen.
+- Obergeschoss: „+ Geschoss“. Es übernimmt den Grundriss des Geschosses darunter. Treppe in beiden Geschossen an dieselbe Stelle setzen.
+- 3D: ein Finger dreht, zwei Finger zoomen. Unten links: nur dieses Geschoss, bis zu diesem Geschoss oder Außenansicht mit Dach.
+- „Grundriss fixieren“: Räume lassen sich beim Einrichten nicht mehr versehentlich verschieben.
 - Rückgängig: Pfeile oben rechts.
 
 Speichern

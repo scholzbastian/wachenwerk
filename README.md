@@ -1,4 +1,4 @@
-# WachenWerk 3D – Version 1.0.0
+# WachenWerk 3D – Version 1.1.0
 
 Lernprogramm für die Notfallsanitäter-Ausbildung (BIZ Burghausen). Es deckt im Curriculum die Nummern **B.02.05** (OUE, 1 UE: DIN/EN-Normen der Fahrzeuge, Vorgaben des ÄLRD) und **B.02.06** (OUE, 1 UE: Einrichtung der Rettungswache, Desinfektionsräume, Fahrzeug-Vor- und Nachbereitung, Arbeitsschutz) ab.
 
@@ -39,6 +39,11 @@ DIN 13049:2023-03 · DIN EN 1789:2024-07 · DIN 75079:2025-04 (jeweils dinmedia.
 - `anleitung.html` / `anleitung.txt`: Anleitung für die Lernenden, `qr.png`: QR-Code zur Adresse.
 - Quellcode zum Weiterbauen: `src/` (ES-Module), gebündelt mit esbuild.
 - `techniktest/`: der Techniktest vom 14.12.2026 (auf iPad/Safari 18.7 bestanden).
+
+## Neu in 1.1.0 (14.12.2026)
+- 3D zeigt standardmäßig nur das gewählte Geschoss, mit Geschossdecke als Boden. Umschalten: „Bis zu diesem Geschoss“ und „Außenansicht mit Dach“ (ganzes Gebäude von außen).
+- Ein neues Obergeschoss übernimmt den Grundriss des Geschosses darunter (Außenwände und Geschossfläche). Unter „Projekt > Geschosse verwalten“ lässt er sich erneut übernehmen.
+- „Grundriss fixieren“ sperrt Lage und Größe aller Räume. Einrichtung, Türen und Fenster bleiben bearbeitbar.
 
 ## Teststand 1.0.0 (14.12.2026)
 Getestet in Chromium (Desktop, 1080×740) mit Touch-Emulation über das Chrome-DevTools-Protokoll:
